@@ -130,3 +130,4 @@ router.get('/settings', authorize('settings.view'), wrap(system.getSettings));
 router.put('/settings', authorize('settings.update'), validate(schemas.settingsSchema), wrap(system.updateSettings));
 
 module.exports = router;
+module.exports.default = router;

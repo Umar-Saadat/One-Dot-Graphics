@@ -2,7 +2,8 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const env = require('./config/env');
-const routes = require('./routes');
+const routesExport = require('./routes');
+const routes = typeof routesExport === 'function' ? routesExport : routesExport.default;
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
