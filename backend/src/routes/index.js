@@ -129,5 +129,9 @@ router.get('/activity-logs', authorize('logs.view'), wrap(system.listActivity));
 router.get('/settings', authorize('settings.view'), wrap(system.getSettings));
 router.put('/settings', authorize('settings.update'), validate(schemas.settingsSchema), wrap(system.updateSettings));
 
-module.exports = router;
-module.exports.default = router;
+function register(app) {
+  app.use('/api', router);
+}
+
+module.exports = register;
+module.exports.register = register;

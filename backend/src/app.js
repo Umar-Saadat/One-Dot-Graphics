@@ -2,8 +2,16 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const env = require('./config/env');
-const routesExport = require('./routes');
-const routes = typeof routesExport === 'function' ? routesExport : routesExport.default;
+function loadRegister(exported) {
+  if (typeof exported === 'function') return exported;
+  if (exported && typeof exported.register === 'function') return exported.register;
+  if (exported && typeof exported.default === 'function') return exported.default;
+  if (exported && exported.default && typeof exported.default.register === 'function') return exported.default.register;
+  const names = exported && typeof exported === 'object' ? Object.getOwnPropertyNames(exported).join(', ') : String(exported);
+  throw new Error(`API routes did not load (${names}).`);
+}
+
+const register = loadRegister(require('./routes'));
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -35,7 +43,7 @@ app.get('/api/health', (req, res) => {
   res.json({ success: true, data: { status: 'ok' } });
 });
 
-app.use('/api', routes);
+register(app);
 app.use(notFound);
 app.use(errorHandler);
 
