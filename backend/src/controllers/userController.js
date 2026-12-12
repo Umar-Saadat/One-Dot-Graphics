@@ -1,4 +1,4 @@
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const { query } = require('../config/db');
 const { httpError } = require('../utils/asyncHandler');
 const { paging, likeTerm, meta } = require('../utils/helpers');

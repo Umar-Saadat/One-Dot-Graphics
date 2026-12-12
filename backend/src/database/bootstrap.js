@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const { Client } = require('pg');
 const env = require('../config/env');
 
@@ -55,7 +55,19 @@ async function main() {
     );
     console.log(`Created the first administrator: ${email}`);
   } else {
-    console.log('An account already exists, so no new administrator was created.');
+    const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+    const password = process.env.ADMIN_PASSWORD || '';
+    if (email && password.length >= 8) {
+      const hash = await bcrypt.hash(password, 10);
+      const updated = await pool.query(
+        `UPDATE users SET password_hash = $1, status = 'active' WHERE lower(email) = $2 RETURNING email`,
+        [hash, email]
+      );
+      if (updated.rows[0]) console.log(`Updated the password for ${email}`);
+      else console.log(`No account uses ${email}, so the password was not changed.`);
+    } else {
+      console.log('An account already exists, so no new administrator was created.');
+    }
   }
 
   const counts = await pool.query(`

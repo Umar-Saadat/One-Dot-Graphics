@@ -26,7 +26,7 @@ function errorHandler(error, req, res, next) {
   if (status >= 500) console.error(error);
   res.status(status).json({
     success: false,
-    message: status >= 500 && env.isProduction ? 'Something went wrong.' : message,
+    message: status >= 500 && env.isProduction && !error.public ? 'Something went wrong.' : message,
     errors: error.errors || undefined,
   });
 }
