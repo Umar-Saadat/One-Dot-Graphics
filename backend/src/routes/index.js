@@ -133,5 +133,5 @@ function register(app) {
   app.use('/api', router);
 }
 
-module.exports = register;
-module.exports.register = register;
+exports.register = register;
+globalThis.__odgRegister = register;
