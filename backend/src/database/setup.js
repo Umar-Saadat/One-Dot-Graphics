@@ -10,6 +10,11 @@ function quoteIdent(name) {
 }
 
 async function main() {
+  const host = new URL(env.databaseUrl).hostname;
+  if (/supabase\.(co|com)$/i.test(host) || host.includes('pooler.supabase')) {
+    console.error('Refused. setup-db deletes a whole database and loads sample records. For Supabase run: npm run bootstrap');
+    process.exit(1);
+  }
   const url = new URL(env.databaseUrl);
   const dbName = url.pathname.replace(/^\//, '');
   const adminUrl = new URL(env.databaseUrl);

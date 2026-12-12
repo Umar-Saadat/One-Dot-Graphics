@@ -71,14 +71,63 @@ Reports support CSV, Excel, and PDF for an account that can export:
 | Variable | Where | Purpose |
 | --- | --- | --- |
 | `PORT` | backend | API port, default 5000 |
-| `DATABASE_URL` | backend | PostgreSQL connection string |
-| `JWT_SECRET` | backend | Signing key for access tokens |
+| `DATABASE_URL` | backend | Supabase Session pooler URI, or a local PostgreSQL URI |
+| `JWT_SECRET` | backend | Signing key for access tokens. Use a new long random value for the client |
 | `JWT_EXPIRES_IN` | backend | Token lifetime, default `8h` |
-| `CLIENT_ORIGIN` | backend | Allowed frontend origin for CORS |
-| `VITE_API_URL` | frontend | API base. `/api` uses the Vite dev proxy |
+| `CLIENT_ORIGIN` | backend | Site address allowed by the API, for example `https://your-app.vercel.app` |
+| `ADMIN_NAME` | bootstrap only | Name of the first real administrator |
+| `ADMIN_EMAIL` | bootstrap only | Email the client uses to log in |
+| `ADMIN_PASSWORD` | bootstrap only | First password, at least 8 characters. Not stored in the project |
+| `VITE_API_URL` | frontend | Keep this as `/api` so the live site calls its own API |
 
 `.env` files are gitignored. Do not commit database passwords or the JWT secret.
 
 ## Database
 
 See `database/README.md` for the table list. Financial writes (payments, purchases, invoices, and stock used by a completed job) run inside SQL transactions. Document numbers come from `document_sequences`, so invoice, order, quote, payment, and job numbers stay unique.
+
+## Deploy for a client on Vercel
+
+The live site uses Supabase as the PostgreSQL database. The browser never connects to Supabase. It talks to this project's API, and the API uses `DATABASE_URL`.
+
+Do not run `setup-db` against Supabase. That command deletes a database and loads the local sample shop. The client command is `bootstrap`. It creates empty tables, roles, and one administrator. It does not create customers, products, stock, orders, invoices, or the demo accounts.
+
+1. Create a free Supabase project in the Singapore region. In Project Settings, Database, copy the **Session pooler** URI. It uses port `5432` and a host ending in `pooler.supabase.com`. If the database password contains `@`, `#`, or `%`, encode those characters in the URI.
+2. Create a free Vercel account.
+3. In PowerShell, from this project folder, prepare the empty cloud database. Replace the three values. Do not commit them.
+
+```powershell
+$env:DATABASE_URL="postgresql://postgres.PROJECT:PASSWORD@aws-0-REGION.pooler.supabase.com:5432/postgres"
+$env:ADMIN_NAME="Owner Name"
+$env:ADMIN_EMAIL="owner@the-client-domain.com"
+$env:ADMIN_PASSWORD="a-private-password"
+npm run bootstrap --prefix backend
+```
+
+The command should print `demo_mode` as `false` and zero customers, orders, and invoices.
+4. Install the Vercel command and deploy from this same folder:
+
+```powershell
+npm install -g vercel
+vercel login
+vercel
+```
+
+Accept the defaults, then set the production environment in the Vercel project settings, or with:
+
+```powershell
+vercel env add DATABASE_URL production
+vercel env add JWT_SECRET production
+vercel env add CLIENT_ORIGIN production
+```
+
+`CLIENT_ORIGIN` is the `https://` address Vercel gives the project. `JWT_SECRET` must be a long random string, different from the local one. Do not add `ADMIN_PASSWORD` to Vercel. The administrator is created only by bootstrap.
+5. Deploy again so the site is built with those variables:
+
+```powershell
+vercel --prod
+```
+
+Open the Vercel address. The login page appears with no sample records. Sign in with the administrator email and password from step 3, then change that password in the profile screen and enter the real company phone and email in Settings.
+
+Later updates are `vercel --prod` from this folder. Run bootstrap again only if you are pointing at a new empty Supabase project. A second run will not delete business records and will not replace an existing login.

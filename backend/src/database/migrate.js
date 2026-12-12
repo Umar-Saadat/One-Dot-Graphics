@@ -1,4 +1,3 @@
-const bcrypt = require('bcrypt');
 const { pool } = require('../config/db');
 
 const DEMO_TABLES = [
@@ -83,7 +82,7 @@ async function applyUpgrade(client) {
   }
 
   await client.query(`
-    INSERT INTO settings (key, value) VALUES ('demo_mode', 'true')
+    INSERT INTO settings (key, value) VALUES ('demo_mode', 'false')
     ON CONFLICT (key) DO NOTHING
   `);
   await client.query(`
@@ -103,16 +102,6 @@ async function applyUpgrade(client) {
     WHERE r.name = 'super_admin'
     ON CONFLICT DO NOTHING
   `);
-
-  const passwordHash = await bcrypt.hash('Super@123', 10);
-  await client.query(
-    `INSERT INTO users (name, email, password_hash, role_id, phone, status)
-     SELECT 'Demo Owner', 'superadmin@onedotgraphics.com', $1, r.id, '0300-5550100', 'active'
-     FROM roles r
-     WHERE r.name = 'super_admin'
-       AND NOT EXISTS (SELECT 1 FROM users WHERE lower(email) = 'superadmin@onedotgraphics.com')`,
-    [passwordHash]
-  );
 
   await client.query(`INSERT INTO schema_migrations (version) VALUES ('002_upgrade')`);
   await client.query('COMMIT');
