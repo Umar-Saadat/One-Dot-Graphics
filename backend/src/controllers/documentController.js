@@ -3,7 +3,6 @@ const { httpError } = require('../utils/asyncHandler');
 const { paging, likeTerm, meta, priceTotals, round2 } = require('../utils/helpers');
 const { nextCode } = require('../services/sequences');
 const { logActivity, notify, flagAdvanceBalances } = require('../services/activity');
-const { invoicePdf: renderInvoicePdf } = require('../services/exporters');
 
 const quoteStatuses = ['draft', 'sent', 'accepted', 'rejected', 'converted', 'expired'];
 const invoiceStatuses = ['unpaid', 'partial', 'paid', 'cancelled'];
@@ -362,6 +361,7 @@ async function invoicePdf(req, res) {
   const items = await query('SELECT * FROM invoice_items WHERE invoice_id = $1 ORDER BY id', [req.params.id]);
   const settings = await query('SELECT key, value FROM settings');
   const company = Object.fromEntries(settings.rows.map((row) => [row.key, row.value]));
+  const { invoicePdf: renderInvoicePdf } = require('../services/exporters');
   return renderInvoicePdf(res, { ...rows[0], items: items.rows, company });
 }
 
@@ -373,7 +373,9 @@ async function removeInvoice(req, res) {
   res.json({ success: true, message: 'Invoice deleted.' });
 }
 
-module.exports = {
+const documentsApi = {
   listQuotations, getQuotation, createQuotation, updateQuotation, removeQuotation, convertQuotation,
   listInvoices, getInvoice, invoicePdf, createInvoice, invoiceFromOrder, updateInvoice, removeInvoice,
 };
+globalThis.__odgApi = Object.assign(globalThis.__odgApi || {}, { documents: documentsApi });
+module.exports = documentsApi;

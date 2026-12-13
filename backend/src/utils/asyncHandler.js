@@ -1,5 +1,14 @@
 function asyncHandler(fn) {
-  return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+  return (req, res, next) => {
+    if (typeof fn !== 'function') {
+      const error = new Error('This action is not available right now.');
+      error.status = 500;
+      error.public = true;
+      next(error);
+      return;
+    }
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
 }
 
 function httpError(status, message, errors) {

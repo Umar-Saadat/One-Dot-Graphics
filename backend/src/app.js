@@ -7,17 +7,28 @@ const { asyncHandler } = require('./utils/asyncHandler');
 const { validate } = require('./middleware/validate');
 const { authenticate, authorize } = require('./middleware/auth');
 const schemas = require('./validators/schemas');
-const auth = require('./controllers/authController');
-const users = require('./controllers/userController');
-const customers = require('./controllers/customerController');
-const orders = require('./controllers/orderController');
-const jobs = require('./controllers/jobController');
-const inventory = require('./controllers/inventoryController');
-const documents = require('./controllers/documentController');
-const finance = require('./controllers/financeController');
-const dashboard = require('./controllers/dashboardController');
-const reports = require('./controllers/reportController');
-const system = require('./controllers/systemController');
+function loadApi(mod, name) {
+  const stored = globalThis.__odgApi && globalThis.__odgApi[name];
+  const candidates = [mod, mod && mod.default, stored];
+  for (const candidate of candidates) {
+    if (candidate && typeof candidate === 'object' && Object.values(candidate).some((value) => typeof value === 'function')) {
+      return candidate;
+    }
+  }
+  return mod || {};
+}
+
+const auth = loadApi(require('./controllers/authController'), 'auth');
+const users = loadApi(require('./controllers/userController'), 'users');
+const customers = loadApi(require('./controllers/customerController'), 'customers');
+const orders = loadApi(require('./controllers/orderController'), 'orders');
+const jobs = loadApi(require('./controllers/jobController'), 'jobs');
+const inventory = loadApi(require('./controllers/inventoryController'), 'inventory');
+const documents = loadApi(require('./controllers/documentController'), 'documents');
+const finance = loadApi(require('./controllers/financeController'), 'finance');
+const dashboard = loadApi(require('./controllers/dashboardController'), 'dashboard');
+const reports = loadApi(require('./controllers/reportController'), 'reports');
+const system = loadApi(require('./controllers/systemController'), 'system');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
