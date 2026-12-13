@@ -45,6 +45,38 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '1mb' }));
 
+let databaseReady = null;
+function prepareDatabase() {
+  if (!process.env.VERCEL) return Promise.resolve();
+  if (!databaseReady) {
+    databaseReady = (async () => {
+      const { migrate } = require('./database/migrate');
+      const { syncSequences } = require('./services/sequences');
+      await migrate();
+      try {
+        await syncSequences();
+      } catch (error) {
+        console.warn('Sequence sync skipped:', error.message);
+      }
+    })().catch((error) => {
+      databaseReady = null;
+      throw error;
+    });
+  }
+  return databaseReady;
+}
+
+if (process.env.VERCEL) {
+  app.use(async (req, res, next) => {
+    try {
+      await prepareDatabase();
+      next();
+    } catch (error) {
+      next(error);
+    }
+  });
+}
+
 const router = express.Router();
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,

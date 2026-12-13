@@ -47,7 +47,30 @@ export function titleCase(value) {
 }
 
 export function errorMessage(error, fallback = 'Something went wrong.') {
-  return error?.response?.data?.message || fallback;
+  return error?.response?.data?.message || error?.message || fallback;
+}
+
+export async function saveBlob(response, filename) {
+  const blob = response.data;
+  const type = String(response.headers?.['content-type'] || blob?.type || '');
+  if (type.includes('json')) {
+    const text = await blob.text();
+    let message = 'The file could not be created.';
+    try { message = JSON.parse(text).message || message; } catch { /* the body was not JSON */ }
+    throw new Error(message);
+  }
+  if (filename.endsWith('.pdf')) {
+    const mark = await blob.slice(0, 5).text();
+    if (mark !== '%PDF-') throw new Error('The PDF could not be created. Please try again.');
+  }
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 export function fieldErrors(error) {

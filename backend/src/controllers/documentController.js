@@ -362,7 +362,7 @@ async function invoicePdf(req, res) {
   const items = await query('SELECT * FROM invoice_items WHERE invoice_id = $1 ORDER BY id', [req.params.id]);
   const settings = await query('SELECT key, value FROM settings');
   const company = Object.fromEntries(settings.rows.map((row) => [row.key, row.value]));
-  renderInvoicePdf(res, { ...rows[0], items: items.rows, company });
+  return renderInvoicePdf(res, { ...rows[0], items: items.rows, company });
 }
 
 async function removeInvoice(req, res) {

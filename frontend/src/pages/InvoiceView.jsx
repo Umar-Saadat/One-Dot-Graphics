@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '@/services/api';
-import { money, formatDate, errorMessage } from '@/utils/format';
+import { money, formatDate, errorMessage, saveBlob } from '@/utils/format';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { useToast } from '@/context/ToastContext';
 import { useAuth } from '@/context/AuthContext';
@@ -38,13 +38,12 @@ export default function InvoiceView() {
         <Link to="/invoices" className="text-sm font-bold text-violet-400">← Invoices</Link>
         <button className="btn btn-primary" type="button" onClick={() => window.print()}>Print</button>
         <button className="btn btn-ghost" type="button" onClick={async () => {
-          const response = await api.download(`/invoices/${id}/pdf`, { format: 'pdf' });
-          const url = URL.createObjectURL(response.data);
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = `invoice-${id}.pdf`;
-          link.click();
-          URL.revokeObjectURL(url);
+          try {
+            const response = await api.download(`/invoices/${id}/pdf`, { format: 'pdf' });
+            await saveBlob(response, `${invoice.invoice_no || `invoice-${id}`}.pdf`);
+          } catch (error) {
+            toast(errorMessage(error), 'error');
+          }
         }}>Download PDF</button>
       </div>
       <article className="card p-8" id="invoice-sheet">

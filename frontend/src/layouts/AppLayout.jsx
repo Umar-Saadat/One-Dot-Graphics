@@ -22,10 +22,10 @@ export function AppLayout() {
   }, []);
 
   return (
-    <div className="app-bg min-h-screen">
+    <div className="app-bg app-shell min-h-screen">
       <Sidebar open={open} collapsed={collapsed} unread={unread} onNavigate={() => setOpen(false)} />
       {open && <button className="fixed inset-0 z-30 bg-black/50 lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)} />}
-      <div className={`min-w-0 transition-[padding] duration-200 ${collapsed ? 'lg:pl-[76px]' : 'lg:pl-[240px]'}`}>
+      <div className={`app-frame min-w-0 transition-[padding] duration-200 ${collapsed ? 'lg:pl-[76px]' : 'lg:pl-[240px]'}`}>
         <Header onMenu={() => setOpen(true)} onCollapse={() => setCollapsed((value) => !value)} unread={unread} onRead={refreshUnread} />
         <main className="mx-auto w-full max-w-[1440px] px-3 py-4 sm:px-4 lg:px-5">
           {user?.demoMode && (

@@ -273,12 +273,23 @@ table.data tr:hover td { background: rgba(47, 95, 224, 0.04); }
     transition-duration: 0.01ms !important;
   }
 }
-@media print {
-  .no-print { display: none !important; }
-  body, .app-bg { background: white !important; color: black !important; }
-  .card { box-shadow: none; }
-}
 @media (max-width: 768px) {
   h1, .text-3xl, .text-4xl { font-size: 20px !important; }
   table.data { min-width: 560px; }
+}
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, body, #root, .app-bg, .app-shell, .min-h-screen {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+    color: black !important;
+  }
+  .app-frame { padding-left: 0 !important; }
+  .no-print { display: none !important; }
+  main { padding-top: 0 !important; padding-bottom: 0 !important; }
+  .card { box-shadow: none !important; background: white !important; color: black !important; }
+  .table-wrap { overflow: visible !important; }
+  table.data { min-width: 0 !important; }
 }

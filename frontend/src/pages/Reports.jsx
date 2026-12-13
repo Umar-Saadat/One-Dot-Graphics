@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '@/services/api';
-import { money, monthStart, todayInput, errorMessage } from '@/utils/format';
+import { money, monthStart, todayInput, errorMessage, saveBlob } from '@/utils/format';
 import { useToast } from '@/context/ToastContext';
 import { TableSkeleton } from '@/components/common/EmptyState';
 import { useAuth } from '@/context/AuthContext';
@@ -30,13 +30,13 @@ export default function Reports() {
   useEffect(() => { load(); }, [type]);
 
   async function exportFile(format) {
-    const response = await api.download(`/reports/${type}`, { from, to, group, format });
-    const url = URL.createObjectURL(response.data);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${type}-report.${format === 'xlsx' ? 'xlsx' : format}`;
-    link.click();
-    URL.revokeObjectURL(url);
+    try {
+      const response = await api.download(`/reports/${type}`, { from, to, group, format });
+      const extension = format === 'xlsx' ? 'xlsx' : format;
+      await saveBlob(response, `${type}-report.${extension}`);
+    } catch (error) {
+      toast(errorMessage(error), 'error');
+    }
   }
 
   const rows = report?.rows || [];

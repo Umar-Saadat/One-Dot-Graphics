@@ -1,82 +1,137 @@
 const PDFDocument = require('pdfkit');
-const ExcelJS = require('exceljs');
+
+PDFDocument.registerStdFonts(
+  require('pdfkit/standard-fonts/Helvetica'),
+  require('pdfkit/standard-fonts/HelveticaBold')
+);
 
 function money(value) {
   const number = Number(value || 0);
   return `PKR ${number.toLocaleString('en-PK', { maximumFractionDigits: 2 })}`;
 }
 
+function plain(value) {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (value === null || value === undefined) return '';
+  return String(value).replace(/\s+/g, ' ').trim();
+}
+
+function fitText(doc, value, maxWidth) {
+  let text = plain(value);
+  if (!text || doc.widthOfString(text) <= maxWidth) return text;
+  while (text.length > 1 && doc.widthOfString(`${text}…`) > maxWidth) text = text.slice(0, -1);
+  return `${text}…`;
+}
+
+function writeLine(doc, text, x, y) {
+  doc.text(text, x, y, { lineBreak: false });
+}
+
 function writeFooter(doc) {
   const pages = doc.bufferedPageRange();
   for (let index = 0; index < pages.count; index += 1) {
-    doc.switchToPage(index);
-    doc.fontSize(9).fillColor('#718096').text(
-      `One Dot Graphics  ·  Page ${index + 1} of ${pages.count}`,
-      48,
-      doc.page.height - 36,
-      { align: 'center', width: doc.page.width - 96 }
-    );
+    doc.switchToPage(pages.start + index);
+    const bottom = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0;
+    const label = `One Dot Graphics  |  Page ${index + 1} of ${pages.count}`;
+    doc.fontSize(8).fillColor('#718096');
+    const x = Math.max(48, (doc.page.width - doc.widthOfString(label)) / 2);
+    writeLine(doc, label, x, doc.page.height - 24);
+    doc.page.margins.bottom = bottom;
   }
 }
 
 function sendPdf(res, filename, draw) {
-  const doc = new PDFDocument({ margin: 48, size: 'A4', bufferPages: true });
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  doc.pipe(res);
-  draw(doc);
-  writeFooter(doc);
-  doc.end();
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ margin: 48, size: 'A4', bufferPages: true });
+    const chunks = [];
+    doc.on('data', (chunk) => chunks.push(chunk));
+    doc.on('error', reject);
+    doc.on('end', () => {
+      try {
+        const buffer = Buffer.concat(chunks);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.setHeader('Content-Length', buffer.length);
+        res.end(buffer);
+        resolve();
+      } catch (error) {
+        reject(error);
+      }
+    });
+    try {
+      draw(doc);
+      writeFooter(doc);
+      doc.end();
+    } catch (error) {
+      reject(error);
+    }
+  });
 }
 
 function invoicePdf(res, invoice) {
   const company = invoice.company || {};
   const paid = Number(invoice.paid || 0);
   const balance = Number(invoice.total) - paid;
-  sendPdf(res, `${invoice.invoice_no}.pdf`, (doc) => {
+  return sendPdf(res, `${invoice.invoice_no}.pdf`, (doc) => {
     doc.rect(0, 0, doc.page.width, 92).fill('#101B33');
-    doc.fillColor('#FFFFFF').fontSize(20).text(company.company_name || 'One Dot Graphics', 48, 28);
-    doc.fontSize(10).fillColor('#D6DDF0').text(company.tagline || 'Design · Print · Grow', 48, 54);
-    doc.fontSize(12).fillColor('#FFFFFF').text('INVOICE', 360, 32, { align: 'right', width: 180 });
-    doc.fontSize(10).text(invoice.invoice_no, 360, 52, { align: 'right', width: 180 });
-    doc.fillColor('#172033');
-    doc.fontSize(10).text(company.address || '', 48, 112, { width: 240 });
-    doc.text(company.phone || '', 48, 140);
-    doc.text(company.email || '', 48, 154);
-    doc.fontSize(11).text('Bill to', 330, 112);
-    doc.fontSize(12).text(invoice.customer_name, 330, 128, { width: 210 });
-    doc.fontSize(10).fillColor('#718096').text(
-      [invoice.customer_company, invoice.customer_phone, invoice.customer_address, invoice.customer_city].filter(Boolean).join('\n'),
-      330,
-      146,
-      { width: 210 }
-    );
-    doc.fillColor('#172033').fontSize(10).text(`Issue date  ${invoice.issue_date || ''}`, 48, 196);
-    doc.text(`Due date  ${invoice.due_date || '—'}`, 200, 196);
-    doc.text(`Status  ${String(invoice.status || '').toUpperCase()}`, 360, 196);
-    doc.text(`Prepared by  ${invoice.created_by_name || '—'}`, 48, 212);
-
-    const top = 244;
-    doc.rect(48, top, 500, 22).fill('#F7F9FC');
-    doc.fillColor('#718096').fontSize(9);
-    doc.text('Description', 56, top + 6, { width: 230 });
-    doc.text('Qty', 300, top + 6, { width: 50, align: 'right' });
-    doc.text('Price', 360, top + 6, { width: 70, align: 'right' });
-    doc.text('Amount', 440, top + 6, { width: 90, align: 'right' });
-    let y = top + 30;
+    doc.fillColor('#FFFFFF').fontSize(20);
+    writeLine(doc, company.company_name || 'One Dot Graphics', 48, 28);
+    doc.fontSize(10).fillColor('#D6DDF0');
+    writeLine(doc, company.tagline || 'Design · Print · Grow', 48, 54);
+    doc.fontSize(12).fillColor('#FFFFFF');
+    const invoiceLabel = 'INVOICE';
+    writeLine(doc, invoiceLabel, doc.page.width - 48 - doc.widthOfString(invoiceLabel), 32);
+    doc.fontSize(10);
+    const number = String(invoice.invoice_no || '');
+    writeLine(doc, number, doc.page.width - 48 - doc.widthOfString(number), 52);
     doc.fillColor('#172033').fontSize(10);
+    let left = 112;
+    for (const line of [company.address, company.phone, company.email].filter(Boolean)) {
+      writeLine(doc, fitText(doc, line, 250), 48, left);
+      left += 14;
+    }
+    doc.fontSize(11);
+    writeLine(doc, 'Bill to', 330, 112);
+    doc.fontSize(12);
+    writeLine(doc, fitText(doc, invoice.customer_name, 210), 330, 128);
+    doc.fontSize(10).fillColor('#718096');
+    let billY = 146;
+    for (const line of [invoice.customer_company, invoice.customer_phone, invoice.customer_address, invoice.customer_city].filter(Boolean)) {
+      writeLine(doc, fitText(doc, line, 210), 330, billY);
+      billY += 14;
+    }
+    doc.fillColor('#172033').fontSize(10);
+    writeLine(doc, `Issue date  ${plain(invoice.issue_date)}`, 48, 210);
+    writeLine(doc, `Due date  ${plain(invoice.due_date) || '—'}`, 200, 210);
+    writeLine(doc, `Status  ${String(invoice.status || '').toUpperCase()}`, 360, 210);
+    writeLine(doc, `Prepared by  ${invoice.created_by_name || '—'}`, 48, 226);
+
+    let y = 258;
+    const header = () => {
+      doc.rect(48, y, 500, 22).fill('#F7F9FC');
+      doc.fillColor('#718096').fontSize(9);
+      writeLine(doc, 'Description', 56, y + 6);
+      writeLine(doc, 'Qty', 330, y + 6);
+      writeLine(doc, 'Price', 390, y + 6);
+      writeLine(doc, 'Amount', 470, y + 6);
+      y += 30;
+      doc.fillColor('#172033').fontSize(10);
+    };
+    header();
     for (const item of invoice.items || []) {
       if (y > 700) {
         doc.addPage();
         y = 56;
+        header();
       }
-      doc.text(item.description, 56, y, { width: 230 });
-      doc.text(String(item.quantity), 300, y, { width: 50, align: 'right' });
-      doc.text(money(item.unit_price), 360, y, { width: 70, align: 'right' });
-      doc.text(money(item.total), 440, y, { width: 90, align: 'right' });
-      y += 22;
+      writeLine(doc, fitText(doc, item.description, 250), 56, y);
+      writeLine(doc, String(item.quantity), 330, y);
+      writeLine(doc, money(item.unit_price), 380, y);
+      writeLine(doc, money(item.total), 460, y);
+      y += 20;
     }
-    y += 8;
+    y += 10;
     const lines = [
       ['Subtotal', money(invoice.subtotal)],
       ['Discount', money(invoice.discount)],
@@ -86,12 +141,27 @@ function invoicePdf(res, invoice) {
       ['Remaining', money(balance)],
     ];
     for (const [label, value] of lines) {
-      doc.fillColor('#718096').text(label, 340, y, { width: 80 });
-      doc.fillColor('#172033').text(value, 430, y, { width: 100, align: 'right' });
+      if (y > 740) {
+        doc.addPage();
+        y = 56;
+      }
+      doc.fillColor('#718096');
+      writeLine(doc, label, 340, y);
+      doc.fillColor('#172033');
+      writeLine(doc, value, 450, y);
       y += 16;
     }
     if (company.invoice_footer) {
-      doc.fillColor('#718096').fontSize(9).text(company.invoice_footer, 48, y + 18, { width: 480 });
+      y += 12;
+      for (const line of String(company.invoice_footer).split(/\n/)) {
+        if (y > 760) {
+          doc.addPage();
+          y = 56;
+        }
+        doc.fillColor('#718096').fontSize(9);
+        writeLine(doc, fitText(doc, line, 480), 48, y);
+        y += 12;
+      }
     }
   });
 }
@@ -99,55 +169,66 @@ function invoicePdf(res, invoice) {
 function reportPdf(res, report) {
   const rows = (report.rows || []).slice(0, 400);
   const columns = rows[0] ? Object.keys(rows[0]).slice(0, 7) : [];
-  sendPdf(res, `${report.type}-report.pdf`, (doc) => {
+  return sendPdf(res, `${report.type}-report.pdf`, (doc) => {
     doc.rect(0, 0, doc.page.width, 78).fill('#101B33');
-    doc.fillColor('#FFFFFF').fontSize(18).text('One Dot Graphics', 48, 24);
-    doc.fontSize(11).fillColor('#D6DDF0').text(report.title || report.type, 48, 48);
-    doc.fillColor('#172033').fontSize(10).text(`Period  ${report.from} to ${report.to}`, 48, 96);
-    doc.text(`Generated  ${new Date().toISOString().slice(0, 10)}`, 280, 96);
+    doc.fillColor('#FFFFFF').fontSize(18);
+    writeLine(doc, 'One Dot Graphics', 48, 24);
+    doc.fontSize(11).fillColor('#D6DDF0');
+    writeLine(doc, fitText(doc, report.title || report.type, 500), 48, 48);
+    doc.fillColor('#172033').fontSize(10);
+    writeLine(doc, `Period  ${report.from} to ${report.to}`, 48, 96);
+    writeLine(doc, `Generated  ${new Date().toISOString().slice(0, 10)}`, 280, 96);
     const summary = Object.entries(report.summary || {});
     let y = 122;
     if (summary.length) {
-      doc.fontSize(9).fillColor('#718096').text('Summary', 48, y);
+      doc.fontSize(9).fillColor('#718096');
+      writeLine(doc, 'Summary', 48, y);
       y += 16;
       doc.fontSize(10).fillColor('#172033');
       for (const [key, value] of summary) {
         const shown = typeof value === 'number' && !['orders', 'customers', 'items', 'low', 'entries', 'jobs'].includes(key)
           ? money(value)
-          : String(value);
-        doc.text(`${key}: ${shown}`, 48, y, { continued: false });
+          : plain(value);
+        writeLine(doc, fitText(doc, `${key}: ${shown}`, 500), 48, y);
         y += 14;
       }
       y += 8;
     }
     if (!columns.length) {
-      doc.text('No rows matched this report.', 48, y);
+      doc.fillColor('#172033').fontSize(10);
+      writeLine(doc, 'No rows matched this report.', 48, y);
       return;
     }
     const width = 500 / columns.length;
-    doc.fontSize(8).fillColor('#718096');
-    columns.forEach((column, index) => {
-      doc.text(column, 48 + index * width, y, { width: width - 4 });
-    });
-    y += 16;
-    doc.fillColor('#172033');
+    const drawHead = () => {
+      doc.fontSize(8).fillColor('#718096');
+      columns.forEach((column, index) => {
+        writeLine(doc, fitText(doc, column, width - 6), 48 + index * width, y);
+      });
+      y += 16;
+      doc.fillColor('#172033').fontSize(8);
+    };
+    drawHead();
     for (const row of rows) {
       if (y > 760) {
         doc.addPage();
         y = 56;
+        drawHead();
       }
       columns.forEach((column, index) => {
-        doc.text(String(row[column] ?? ''), 48 + index * width, y, { width: width - 4 });
+        writeLine(doc, fitText(doc, row[column], width - 6), 48 + index * width, y);
       });
       y += 14;
     }
     if ((report.rows || []).length > rows.length) {
-      doc.fillColor('#718096').text(`Showing the first ${rows.length} rows. Download Excel for the full extract.`, 48, y + 8);
+      doc.fillColor('#718096').fontSize(8);
+      writeLine(doc, `Showing the first ${rows.length} rows. Download Excel for the full extract.`, 48, Math.min(y + 8, 780));
     }
   });
 }
 
 async function reportXlsx(res, report) {
+  const ExcelJS = require('exceljs');
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'One Dot Graphics';
   const sheet = workbook.addWorksheet('Report');
@@ -161,7 +242,10 @@ async function reportXlsx(res, report) {
   if (rows[0]) {
     const keys = Object.keys(rows[0]);
     sheet.addRow(keys);
-    rows.forEach((row) => sheet.addRow(keys.map((key) => row[key])));
+    rows.forEach((row) => sheet.addRow(keys.map((key) => {
+      const value = row[key];
+      return value instanceof Date ? value.toISOString().slice(0, 10) : value;
+    })));
     sheet.getRow(sheet.rowCount - rows.length).font = { bold: true };
   } else {
     sheet.addRow(['No rows matched this report.']);
