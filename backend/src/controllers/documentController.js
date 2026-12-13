@@ -361,7 +361,14 @@ async function invoicePdf(req, res) {
   const items = await query('SELECT * FROM invoice_items WHERE invoice_id = $1 ORDER BY id', [req.params.id]);
   const settings = await query('SELECT key, value FROM settings');
   const company = Object.fromEntries(settings.rows.map((row) => [row.key, row.value]));
-  const { invoicePdf: renderInvoicePdf } = require('../services/exporters');
+  require('../services/exporters');
+  const renderInvoicePdf = globalThis.__odgExporters && globalThis.__odgExporters.invoicePdf;
+  if (typeof renderInvoicePdf !== 'function') {
+    const error = new Error('The PDF could not be created.');
+    error.status = 500;
+    error.public = true;
+    throw error;
+  }
   return renderInvoicePdf(res, { ...rows[0], items: items.rows, company });
 }
 

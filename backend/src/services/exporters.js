@@ -256,4 +256,6 @@ async function reportXlsx(res, report) {
   res.send(Buffer.from(buffer));
 }
 
-module.exports = { invoicePdf, reportPdf, reportXlsx };
+const exportersApi = { invoicePdf, reportPdf, reportXlsx };
+globalThis.__odgExporters = exportersApi;
+module.exports = exportersApi;

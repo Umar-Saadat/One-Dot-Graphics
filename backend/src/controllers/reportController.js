@@ -2,7 +2,25 @@ const { query } = require('../config/db');
 const { httpError } = require('../utils/asyncHandler');
 const { wantsCsv, sendCsv } = require('../utils/helpers');
 const { seesFinance, canExport, isPrivileged } = require('../utils/access');
-const { reportPdf, reportXlsx } = require('../services/exporters');
+const {
+  invoicePdf: boundInvoicePdf,
+  reportPdf: boundReportPdf,
+  reportXlsx: boundReportXlsx,
+} = require('../services/exporters');
+
+function keepExporter(name, value) {
+  if (typeof value === 'function') return value;
+  const stored = globalThis.__odgExporters && globalThis.__odgExporters[name];
+  return typeof stored === 'function' ? stored : value;
+}
+
+const reportPdf = keepExporter('reportPdf', boundReportPdf);
+const reportXlsx = keepExporter('reportXlsx', boundReportXlsx);
+globalThis.__odgExporters = {
+  invoicePdf: keepExporter('invoicePdf', boundInvoicePdf),
+  reportPdf,
+  reportXlsx,
+};
 
 const FINANCIAL = new Set(['sales', 'expenses', 'profit-loss']);
 
